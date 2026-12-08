@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>SkyGuard: Helicopter Rescue</title>
+    <!-- External CSS Link -->
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div id="game-container">
+    <!-- Main HTML5 Canvas -->
+    <canvas id="gameCanvas" tabindex="0"></canvas>
+
+    <!-- Heads-Up Display (HUD) -->
+    <div id="hud">
+        <div class="hud-group">
+            <div class="stat-box">
+                <span class="stat-label">Level <span id="hud-diff-badge" class="diff-pill diff-easy">Easy</span></span>
+                <span class="stat-value" id="hud-level">1: Valley</span>
+            </div>
+            <div class="stat-box">
+                <span class="stat-label">Rescued</span>
+                <span class="stat-value" id="hud-rescued">0 / 4</span>
+            </div>
+            <div class="stat-box">
+                <span class="stat-label">Capacity</span>
+                <div class="passenger-slots" id="passenger-slots">
+                    <div class="slot"></div>
+                    <div class="slot"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="hud-group">
+            <div class="stat-box">
+                <span class="stat-label">Armor</span>
+                <div class="bar-container">
+                    <div class="bar-fill" id="health-bar"></div>
+                </div>
+            </div>
+            <div class="stat-box">
+                <span class="stat-label">Fuel</span>
+                <div class="bar-container">
+                    <div class="bar-fill" id="fuel-bar"></div>
+                </div>
+            </div>
+            <div class="stat-box">
+                <span class="stat-label">Time</span>
+                <span class="stat-value" id="hud-time">0s</span>
+            </div>
+            <div class="stat-box">
+                <span class="stat-label">Score</span>
+                <span class="stat-value" id="hud-score">0</span>
+            </div>
+        </div>
+
+        <div class="hud-actions">
+            <button class="icon-btn" id="pause-btn" title="Pause / Resume (P)">⏸️</button>
+            <button class="icon-btn" id="restart-hud-btn" title="Restart Level (R)">🔄</button>
+            <button class="icon-btn" id="menu-btn" title="Level Select Menu">☰</button>
+            <button class="icon-btn" id="sound-btn" title="Toggle Sound">🔊</button>
+        </div>
+    </div>
+
+    <!-- On-Screen Touch & Mouse Controls -->
+    <div id="touch-controls">
+        <div class="touch-pad">
+            <button class="ctrl-btn" id="btn-left" aria-label="Move Left">◀</button>
+            <button class="ctrl-btn" id="btn-right" aria-label="Move Right">▶</button>
+        </div>
+        <div class="touch-pad">
+            <button class="ctrl-btn" id="btn-down" aria-label="Descend">▼</button>
+            <button class="ctrl-btn" id="btn-thrust" aria-label="Thrust Up">▲</button>
+        </div>
+    </div>
+
+    <!-- START & LEVEL SELECT SCREEN -->
+    <div class="overlay" id="start-screen">
+        <div class="modal-card">
+            <h1 class="modal-title">SKYGUARD RESCUE</h1>
+            <p class="modal-subtitle">
+                Air-lift stranded survivors from rooftops and return them safely to the <strong>"H" Helipad</strong>!
+            </p>
+            <div class="instructions-grid">
+                <div class="inst-item"><span class="key-badge">W / ↑ / Space</span> Fly Up</div>
+                <div class="inst-item"><span class="key-badge">A D / ← →</span> Move Left / Right</div>
+                <div class="inst-item"><span class="key-badge">P / R</span> Pause / Restart</div>
+                <div class="inst-item">⛽ Land on <strong>H</strong> to Repair & Refuel</div>
+            </div>
+
+            <div class="level-select-header">
+                <span>SELECT SECTOR (PROGRESSIVE DIFFICULTY)</span>
+                <button class="unlock-toggle" id="unlock-all-btn">🔓 Unlock All (Demo)</button>
+            </div>
+            <div class="level-grid" id="level-grid"></div>
+
+            <button class="btn-primary" id="start-btn">LAUNCH LEVEL 1: SUNNY VALLEY</button>
+        </div>
+    </div>
+
+    <!-- PAUSE OVERLAY -->
+    <div class="overlay hidden" id="pause-screen">
+        <div class="modal-card">
+            <h1 class="modal-title">MISSION PAUSED</h1>
+            <p class="modal-subtitle">
+                Take a breather! Press <strong>P</strong> or click Resume to continue your rescue flight.
+            </p>
+            <button class="btn-primary" id="resume-btn">RESUME FLIGHT ▶</button>
+            <button class="unlock-toggle" id="restart-from-pause-btn" style="margin-top: 12px; width: 100%; padding: 8px;">Restart Current Level (R)</button>
+            <button class="unlock-toggle" id="menu-from-pause-btn" style="margin-top: 8px; width: 100%; padding: 8px;">Back to Level Select</button>
+        </div>
+    </div>
+
+    <!-- LEVEL COMPLETE OVERLAY -->
+    <div class="overlay hidden" id="level-screen">
+        <div class="modal-card">
+            <h1 class="modal-title" style="background: linear-gradient(to right, #34d399, #10b981); -webkit-background-clip: text;" id="level-clear-title">LEVEL CLEARED!</h1>
+            <p class="modal-subtitle" id="level-summary">
+                All stranded citizens have been rescued!
+            </p>
+            <div class="stats-summary-box">
+                <div>
+                    <div class="summary-stat-label">Time</div>
+                    <div class="summary-stat-val" id="stat-time">0s</div>
+                </div>
+                <div>
+                    <div class="summary-stat-label">Rescued</div>
+                    <div class="summary-stat-val" id="stat-rescued">4/4</div>
+                </div>
+                <div>
+                    <div class="summary-stat-label">Armor Left</div>
+                    <div class="summary-stat-val" id="stat-armor">100%</div>
+                </div>
+            </div>
+            <button class="btn-primary" id="next-level-btn">PLAY NEXT LEVEL ➔</button>
+            <button class="unlock-toggle" id="menu-from-clear-btn" style="margin-top: 12px; width: 100%; padding: 8px;">Back to Level Select</button>
+        </div>
+    </div>
+
+    <!-- GAME OVER OVERLAY -->
+    <div class="overlay hidden" id="gameover-screen">
+        <div class="modal-card">
+            <h1 class="modal-title" style="background: linear-gradient(to right, #f87171, #ef4444); -webkit-background-clip: text;">CHOPPER DOWN!</h1>
+            <p class="modal-subtitle" id="gameover-reason">
+                Your helicopter sustained critical damage.
+            </p>
+            <div style="margin-bottom: 20px; font-size: 1.35rem; font-weight: 800;">
+                Final Score: <span id="final-score" style="color: #fbbf24;">0</span>
+            </div>
+            <button class="btn-primary" id="retry-btn">RETRY LEVEL</button>
+            <button class="unlock-toggle" id="menu-from-over-btn" style="margin-top: 12px; width: 100%; padding: 8px;">Back to Level Select</button>
+        </div>
+    </div>
+</div>
+
+<!-- External JavaScript Link -->
+<script src="script.js"></script>
+</body>
+</html>
