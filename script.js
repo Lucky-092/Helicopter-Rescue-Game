@@ -367,7 +367,7 @@ let clouds = [];
 let mountains = [];
 
 // ============================================================================
-// 5. INPUT CONTROLS (KEYBOARD + MOUSE + TOUCH)
+// 5. INPUT CONTROLS (KEYBOARD + MULTI-TOUCH POINTER EVENTS)
 // ============================================================================
 window.addEventListener('keydown', (e) => {
     const controlCodes = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space', 'KeyW', 'KeyA', 'KeyS', 'KeyD'];
@@ -409,22 +409,32 @@ window.addEventListener('blur', () => {
 function bindTouchButton(btnId, keyName) {
     const btn = document.getElementById(btnId);
     if (!btn) return;
+
     const startAction = (e) => {
         e.preventDefault();
+        e.stopPropagation();
+        sound.init();
+        if (btn.setPointerCapture && e.pointerId !== undefined) {
+            try { btn.setPointerCapture(e.pointerId); } catch (err) {}
+        }
         keys[keyName] = true;
         btn.classList.add('active');
     };
+
     const endAction = (e) => {
-        e.preventDefault();
+        if (e) {
+            e.preventDefault();
+            e.stopPropagation();
+        }
         keys[keyName] = false;
         btn.classList.remove('active');
     };
-    btn.addEventListener('touchstart', startAction, { passive: false });
-    btn.addEventListener('touchend', endAction, { passive: false });
-    btn.addEventListener('touchcancel', endAction, { passive: false });
-    btn.addEventListener('mousedown', startAction);
-    btn.addEventListener('mouseup', endAction);
-    btn.addEventListener('mouseleave', endAction);
+
+    btn.addEventListener('pointerdown', startAction);
+    btn.addEventListener('pointerup', endAction);
+    btn.addEventListener('pointercancel', endAction);
+    btn.addEventListener('lostpointercapture', endAction);
+    btn.addEventListener('contextmenu', (e) => e.preventDefault());
 }
 
 bindTouchButton('btn-left', 'left');
@@ -520,6 +530,7 @@ document.getElementById('unlock-all-btn').addEventListener('click', (e) => {
 
 document.getElementById('start-btn').addEventListener('click', (e) => {
     e.currentTarget.blur();
+    sound.init();
     score = 0;
     startLevel(currentLevelIdx);
     canvas.focus();
@@ -604,13 +615,14 @@ function startLevel(lvlIdx) {
 
     initBackground();
 
-    const groundY = height - 55;
-    const baseW = Math.round(132 * cfg.padScale);
+    const isMobile = width < 680;
+    const groundY = height - (isMobile ? 92 : 55);
+    const baseW = Math.round((isMobile ? 84 : 132) * cfg.padScale);
     helipad = {
-        x: Math.max(24, width * 0.035),
-        y: groundY - 24,
+        x: Math.max(12, width * 0.025),
+        y: groundY - 22,
         w: baseW,
-        h: 24
+        h: 22
     };
 
     heli = {
@@ -631,17 +643,20 @@ function startLevel(lvlIdx) {
     platforms = [];
     survivors = [];
 
-    const startZoneX = helipad.x + helipad.w + 70;
-    const availableWidth = Math.max(260, width - startZoneX - 36);
-    const numPlatforms = Math.min(totalSurvivorsInLevel, cfg.id >= 4 ? 5 : 4);
+    const startZoneX = helipad.x + helipad.w + (isMobile ? 32 : 70);
+    const availableWidth = Math.max(180, width - startZoneX - (isMobile ? 16 : 36));
+    const maxPlats = isMobile ? 3 : (cfg.id >= 4 ? 5 : 4);
+    const numPlatforms = Math.min(totalSurvivorsInLevel, maxPlats);
     const segmentW = availableWidth / numPlatforms;
 
     for (let i = 0; i < numPlatforms; i++) {
-        const rawW = Math.min(130, Math.max(76, segmentW * 0.72));
+        const rawW = isMobile
+            ? Math.min(82, Math.max(54, segmentW * 0.78))
+            : Math.min(130, Math.max(76, segmentW * 0.72));
         const pW = Math.round(rawW * cfg.padScale);
         const pX = startZoneX + i * segmentW + (segmentW - pW) * 0.5;
-        const heightStep = cfg.id === 1 ? 35 : (cfg.id <= 3 ? 65 : 95);
-        const pH = 58 + (i % 2 === 0 ? 25 : heightStep) + (cfg.id === 5 && i === numPlatforms - 1 ? 35 : 0);
+        const heightStep = cfg.id === 1 ? 30 : (cfg.id <= 3 ? 55 : 80);
+        const pH = 52 + (i % 2 === 0 ? 22 : heightStep) + (cfg.id === 5 && i === numPlatforms - 1 ? 28 : 0);
         const pY = groundY - pH;
 
         platforms.push({
@@ -707,8 +722,9 @@ function startLevel(lvlIdx) {
 }
 
 function repositionGroundElements() {
-    const groundY = height - 55;
-    helipad.y = groundY - 24;
+    const isMobile = width < 680;
+    const groundY = height - (isMobile ? 92 : 55);
+    helipad.y = groundY - 22;
     platforms.forEach((p, idx) => {
         p.y = groundY - p.h;
         if (outpostPad && outpostPad.platIndex === idx) {
@@ -868,8 +884,9 @@ function update(dt) {
         }
     });
 
-    // 3. Ground / Flood / Lava Collision
-    const groundY = height - 55;
+    // 3. Ground / Rising Flood Water / Rising Lava Collision
+    const isMobile = width < 680;
+    const groundY = height - (isMobile ? 92 : 55);
     let hazardSurfaceOffset = 0;
     if (cfg.flood) {
         const tideRise = Math.min(34, (levelElapsedMs / 1000) * 0.45);
@@ -1081,7 +1098,8 @@ function draw() {
     ctx.fill();
 
     // Parallax Mountains
-    const groundY = height - 55;
+    const isMobile = width < 680;
+    const groundY = height - (isMobile ? 92 : 55);
     ctx.fillStyle = cfg.mountainColor;
     ctx.beginPath();
     ctx.moveTo(0, groundY);
@@ -1183,7 +1201,17 @@ function draw() {
         ctx.fillStyle = cfg.groundColor;
         ctx.fillRect(0, groundY, width, 14);
         ctx.fillStyle = '#0f172a';
-        ctx.fillRect(0, groundY + 14, width, 41);
+        ctx.fillRect(0, groundY + 14, width, height - (groundY + 14));
+    }
+
+    // Portrait Phone Orientation Tip Banner
+    if (width < 520 && height > width && gameState === 'PLAYING') {
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.75)';
+        ctx.fillRect(width / 2 - 125, height - 122, 250, 22);
+        ctx.fillStyle = '#fbbf24';
+        ctx.font = 'bold 11px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('📱 Tip: Rotate phone sideways for wider view!', width / 2, height - 107);
     }
 
     // Stranded Survivors
